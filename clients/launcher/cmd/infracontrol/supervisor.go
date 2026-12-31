@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -86,6 +87,14 @@ func writeComposeOverlay() error {
 // All three modes are idempotent — calling EnsureRunning twice in
 // quick succession is safe.
 func EnsureRunning() (socketPath string, err error) {
+	// macOS Docker Desktop fails with "error mounting /socket_mnt/.../ops.sock:
+	// not a directory" when bind-mounting host UDS alongside /run mounts and
+	// can stall the VM socket proxy. Skip the host socket overlay on darwin
+	// unless explicitly opted in.
+	if runtime.GOOS == "darwin" && os.Getenv("DECEPTICON_ENABLE_MACOS_OPSCONTROL_MOUNT") != "1" {
+		_ = os.Remove(filepath.Join(config.DecepticonHome(), "docker-compose.opscontrol.yml"))
+		return "", nil
+	}
 	if err := internal.EnsureRunDir(); err != nil {
 		return "", err
 	}
