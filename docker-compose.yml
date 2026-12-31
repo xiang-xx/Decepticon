@@ -166,6 +166,7 @@ services:
       - CODEX_AUTH_PATH=/run/decepticon/codex.auth.json
       - GROK_AUTH_PATH=/run/decepticon/grok.auth.json
       - HOME=/tmp/decepticon-home
+      - LITELLM_MIGRATION_DIR=/tmp/litellm_migrations
       - DECEPTICON_LITELLM_USER=${DECEPTICON_LITELLM_USER:-10001:10001}
       - DATABASE_URL=postgresql://decepticon:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required - set it in .env (decepticon onboard generates installation secrets)}@postgres:5432/litellm
     depends_on:
