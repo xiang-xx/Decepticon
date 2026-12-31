@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1.7
+# syntax=docker.m.daocloud.io/docker/dockerfile:1.7
 #
 # OpenShell gateway with the Docker and Podman compute drivers.
 #
@@ -20,7 +20,7 @@
 #                               on the gateway image's Debian release (glibc)
 
 ARG OPENSHELL_GATEWAY_IMAGE=quay.io/ai-openshell/gateway:0.1.15@sha256:a04bc83d26f4c8d33c911d3933611fc468db1769e6221ac0256f56c720619c82
-ARG RUST_BUILDER_IMAGE=rust:1.99.1-trixie@sha256:8a4e90c7946b74626488b1446f712c0fe0ed1a596cbd3d871684bc9c5433ae07
+ARG RUST_BUILDER_IMAGE=public.ecr.aws/docker/library/rust:1.99.1-trixie@sha256:8a4e90c7946b74626488b1446f712c0fe0ed1a596cbd3d871684bc9c5433ae07
 
 FROM ${RUST_BUILDER_IMAGE} AS drivers
 # desktop v0.1.15 (OpenShell 8805a42d91ce1eb1f11c4a5ec88f86d38c96e0bf)
@@ -31,7 +31,8 @@ RUN git init -q . \
     && git remote add origin https://github.com/ai-openshell/desktop.git \
     && git fetch -q --depth 1 origin "refs/tags/${OPENSHELL_DESKTOP_TAG}" \
     && git checkout -q FETCH_HEAD \
-    && test "$(git rev-parse HEAD)" = "${OPENSHELL_DESKTOP_COMMIT}"
+    && test "$(git rev-parse HEAD)" = "${OPENSHELL_DESKTOP_COMMIT}" \
+    && rm -f rust-toolchain.toml
 ARG CARGO_BUILD_JOBS
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/usr/local/cargo/git \

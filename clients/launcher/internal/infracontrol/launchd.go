@@ -187,6 +187,8 @@ func (l *LaunchdManager) renderPlist(spec InstallSpec) string {
     </dict>
     <key>EnvironmentVariables</key>
     <dict>
+        <key>PATH</key>
+        <string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
         <key>DECEPTICON_HOME</key>
         <string>%s</string>%s
     </dict>
