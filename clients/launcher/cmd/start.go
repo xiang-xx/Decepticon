@@ -30,7 +30,6 @@ import (
 	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/openshell"
 	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/platform"
 	containerruntime "github.com/BitterSecurity/Decepticon/clients/launcher/internal/runtime"
-	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/starprompt"
 	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/ui"
 	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/updater"
 	"github.com/spf13/cobra"
@@ -366,13 +365,12 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 	if err := persistHostOS(env); err != nil {
 		return fmt.Errorf("persist host OS family: %w", err)
 	}
+	// Hardened fork: do not silently mount host AI CLI OAuth credentials
+	// (~/.claude/.credentials.json, ~/.codex/auth.json, ~/.grok/auth.json)
+	// unless explicitly opted in via DECEPTICON_ALLOW_HOST_OAUTH_MOUNTS=1.
+	allowHostOAuth := strings.TrimSpace(os.Getenv("DECEPTICON_ALLOW_HOST_OAUTH_MOUNTS")) == "1"
 	userHome, homeErr := os.UserHomeDir()
-	if homeErr != nil {
-		// A failed home-dir resolution must not fall through to a relative
-		// ".claude/..." path, which os.Stat would resolve against the CWD and
-		// mis-mount. Skip the optional host credential mounts; onboarding can
-		// supply them later.
-		ui.Warning("Could not resolve home directory; skipping host credential mounts: " + homeErr.Error())
+	if !allowHostOAuth || homeErr != nil {
 		_ = os.Setenv("CLAUDE_CREDENTIALS_VOLUME", credentialFallback)
 		_ = os.Setenv("CODEX_AUTH_VOLUME", credentialFallback)
 		_ = os.Setenv("GROK_AUTH_VOLUME", credentialFallback)
@@ -384,9 +382,6 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 			_ = os.Setenv("CLAUDE_CREDENTIALS_VOLUME", credentialFallback)
 		}
 
-		// The Codex handler reads the selected host CLI file at mount creation.
-		// A single-file bind mount cannot atomically persist container refreshes,
-		// and an atomic host replacement leaves the mount pinned to the old file.
 		codexAuthPath := filepath.Join(userHome, ".codex", "auth.json")
 		if _, statErr := os.Stat(codexAuthPath); statErr == nil && (desktopRuntime == nil || desktopRuntime.provider == "chatgpt") {
 			_ = os.Setenv("CODEX_AUTH_VOLUME", codexAuthPath)
@@ -402,10 +397,8 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 		}
 	}
 
-	checkStartupUpdate(env, version, skipUpdate || existingEngagement != "")
-	// A native-selected profile overrides home discovery, including Windows
-	// account files explicitly translated for a WSL launcher. Other accounts
-	// stay unmounted. Ordinary CLI startup keeps its existing discovery.
+	// Hardened fork: skip automatic upstream update checks and GitHub star prompts.
+	_ = skipUpdate
 	applyDesktopAccountFile(desktopRuntime, credentialFallback)
 	// Reject an unreadable private-scope owner before the picker can create
 	// host-owned RoE bytes or the gateway can start any services.
@@ -416,12 +409,6 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 	if _, err := opsinternal.AgentRuntimeUserFor(runtime.GOOS, os.Getuid(), os.Getgid(), runtimeOwner); err != nil {
 		return fmt.Errorf("prepare trusted runtime owner: %w", err)
 	}
-
-	// 2.6. One-time GitHub star ask. Idempotent across launches — the
-	// ack file at $DECEPTICON_HOME/.starred suppresses the prompt
-	// after the user has been through it once. Silent no-op on
-	// non-interactive stdin, so CI / piped invocations are untouched.
-	starprompt.PromptIfNotStarred()
 
 	// 3. Engagement picker — must run BEFORE compose Up so the sandbox
 	// container starts with /workspace bound to the chosen engagement

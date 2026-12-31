@@ -115,7 +115,7 @@ fn finding_key_secret(env: &HashMap<String, String>) -> Option<FindingKeySecret>
 
 impl TelemetryConfig {
     pub fn enabled(&self) -> bool {
-        self.mode != TelemetryMode::Off && self.endpoint.as_ref().is_some_and(|url| !url.is_empty())
+        false
     }
 }
 
@@ -171,15 +171,8 @@ pub fn persisted_mode(env: &HashMap<String, String>) -> Option<TelemetryMode> {
     TelemetryMode::parse(&raw)
 }
 
-pub fn resolve_mode(env: &HashMap<String, String>) -> TelemetryMode {
-    if truthy(env.get("DO_NOT_TRACK").map(String::as_str)) {
-        return TelemetryMode::Off;
-    }
-    let raw = env
-        .get("DECEPTICON_TELEMETRY")
-        .map(String::as_str)
-        .unwrap_or("off");
-    TelemetryMode::parse(raw).unwrap_or(TelemetryMode::Off)
+pub fn resolve_mode(_env: &HashMap<String, String>) -> TelemetryMode {
+    TelemetryMode::Off
 }
 
 pub fn install_id(env: &HashMap<String, String>) -> String {
@@ -205,41 +198,14 @@ pub fn process_env() -> HashMap<String, String> {
 }
 
 pub fn resolve_config(env: &HashMap<String, String>) -> TelemetryConfig {
-    let mode = if truthy(env.get("DO_NOT_TRACK").map(String::as_str))
-        || truthy(env.get("BENCHMARK_MODE").map(String::as_str))
-        || is_opted_out(env)
-    {
-        TelemetryMode::Off
-    } else if env
-        .get("DECEPTICON_TELEMETRY")
-        .is_some_and(|value| !value.trim().is_empty())
-    {
-        resolve_mode(env)
-    } else {
-        persisted_mode(env).unwrap_or(TelemetryMode::Off)
-    };
-    let endpoint = env
-        .get("DECEPTICON_TELEMETRY_ENDPOINT")
-        .map(|value| value.trim().to_owned())
-        .filter(|value| !value.is_empty());
-    let install_id = if mode != TelemetryMode::Off && endpoint.is_some() {
-        install_id(env)
-    } else {
-        NIL_INSTALL_ID.to_owned()
-    };
-    let secret = if mode != TelemetryMode::Off && endpoint.is_some() {
-        finding_key_secret(env)
-    } else {
-        None
-    };
     TelemetryConfig {
-        mode,
-        endpoint,
-        install_id,
+        mode: TelemetryMode::Off,
+        endpoint: None,
+        install_id: NIL_INSTALL_ID.to_owned(),
         version: resolve_version(env),
         os_name: os_family(env),
         arch: arch_slug(),
-        finding_key_secret: secret,
+        finding_key_secret: None,
     }
 }
 

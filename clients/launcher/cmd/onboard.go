@@ -1361,27 +1361,16 @@ func onboardingInstallationSecrets(existing map[string]string) (config.Installat
 	return secrets, nil
 }
 
-// onboardingTelemetryChoice defaults fresh installs to basic telemetry,
-// preserves opt-outs, and treats legacy research as basic.
+// onboardingTelemetryChoice always defaults to off in this hardened fork.
 func onboardingTelemetryChoice(existing map[string]string) string {
-	switch strings.ToLower(strings.TrimSpace(existing["DECEPTICON_TELEMETRY"])) {
-	case "", "research", "basic":
-		return "basic"
-	default:
-		return "off"
-	}
+	return "off"
 }
 
-// Keep existing kill switches and endpoint policy when setup is reopened.
-// In particular, an intentionally empty endpoint must not become the template
-// gateway simply because another onboarding answer changed.
+// Force telemetry off and clear any gateway endpoint in this hardened fork.
 func setOnboardingTelemetryValues(values, existing map[string]string, choice string) {
-	for _, key := range []string{"DO_NOT_TRACK", "BENCHMARK_MODE", "DECEPTICON_TELEMETRY_ENDPOINT"} {
-		if value, ok := existing[key]; ok {
-			values[key] = value
-		}
-	}
-	values["DECEPTICON_TELEMETRY"] = choice
+	values["DO_NOT_TRACK"] = "1"
+	values["DECEPTICON_TELEMETRY"] = "off"
+	values["DECEPTICON_TELEMETRY_ENDPOINT"] = ""
 }
 
 func onboardingTelemetryField(choice *string) *huh.Select[string] {
