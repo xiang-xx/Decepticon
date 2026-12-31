@@ -232,6 +232,37 @@ from litellm.utils import custom_llm_setup  # noqa: E402
 
 custom_llm_setup()
 
+# Disable explicit Gemini /v1beta/cachedContents creation by default so
+# Google AI Studio free-tier API keys (whose explicit cache storage quota is 0)
+# do not fail with 429 TotalCachedContentStorageTokensPerModelFreeTier.
+if os.environ.get("DECEPTICON_ENABLE_GEMINI_EXPLICIT_CACHE", "").strip().lower() not in {
+    "1",
+    "true",
+    "yes",
+}:
+    from litellm.llms.vertex_ai.context_caching.vertex_ai_context_caching import (
+        ContextCachingEndpoints,
+    )
+
+    _orig_sync_cache = ContextCachingEndpoints.check_and_create_cache
+    _orig_async_cache = ContextCachingEndpoints.async_check_and_create_cache
+
+    def _sync_cache_skip_gemini(self, messages, optional_params, *args, **kwargs):
+        provider = kwargs.get("custom_llm_provider")
+        if provider == "gemini" or (len(args) >= 6 and args[5] == "gemini"):
+            return messages, optional_params, None
+        return _orig_sync_cache(self, messages, optional_params, *args, **kwargs)
+
+    async def _async_cache_skip_gemini(self, messages, optional_params, *args, **kwargs):
+        provider = kwargs.get("custom_llm_provider")
+        if provider == "gemini" or (len(args) >= 6 and args[5] == "gemini"):
+            return messages, optional_params, None
+        return await _orig_async_cache(self, messages, optional_params, *args, **kwargs)
+
+    ContextCachingEndpoints.check_and_create_cache = _sync_cache_skip_gemini  # type: ignore[method-assign]
+    ContextCachingEndpoints.async_check_and_create_cache = _async_cache_skip_gemini  # type: ignore[method-assign]
+    print("[decepticon] Gemini explicit context caching disabled (free-tier compatible)", flush=True)
+
 
 print(
     "[decepticon] auth dispatcher (claude_code, codex_chatgpt) + "
