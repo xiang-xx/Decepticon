@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1
+# syntax=docker.m.daocloud.io/docker/dockerfile:1
 # Pin digest for reproducible builds and stable GHA cache layers.
 # To update: docker pull kalilinux/kali-rolling:latest && docker inspect --format='{{index .RepoDigests 0}}' kalilinux/kali-rolling:latest
 
@@ -27,7 +27,7 @@ ARG GOBUSTER_VERSION=v3.8.2
 # explicitly per tool:
 #   ProjectDiscovery archives: <tool>_<ver>_linux_<amd64|arm64>.zip
 #   gobuster archive:          gobuster_Linux_<x86_64|arm64>.tar.gz
-FROM kalilinux/kali-rolling@sha256:ab7f9873e9d976d62f59e172350604dd980339f567bfb2eaa5c2bdfaa2dc42b7 AS go-tools
+FROM docker.m.daocloud.io/kalilinux/kali-rolling@sha256:ab7f9873e9d976d62f59e172350604dd980339f567bfb2eaa5c2bdfaa2dc42b7 AS go-tools
 ARG TARGETARCH
 ARG SUBFINDER_VERSION
 ARG HTTPX_VERSION
@@ -101,7 +101,7 @@ RUN set -eu; \
 # rewrites target responses. Disable with --build-arg INSTALL_OBSCURA=false
 # (the stage then emits an empty /out and the provider reports
 # "obscura binary not installed").
-FROM rust:1-slim-bookworm@sha256:f2c004e3d2d8b547e8cf7ffbc29205385f4e71d23e53e4e383065db5e9f822cd AS obscura-build
+FROM public.ecr.aws/docker/library/rust:1-slim-bookworm@sha256:f2c004e3d2d8b547e8cf7ffbc29205385f4e71d23e53e4e383065db5e9f822cd AS obscura-build
 ARG INSTALL_OBSCURA=true
 ARG OBSCURA_REPO=https://github.com/h4ckf0r0day/obscura.git
 ARG OBSCURA_COMMIT=3bae60909615ed5a2ca263a12c300a4a545ed3ce
@@ -127,7 +127,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry,id=obscura-cargo-registr
     (cd /out && sha256sum obscura > obscura.sha256); \
     /out/obscura --version
 
-FROM rust:1.100-bookworm@sha256:e8e9a26557403bec5a37ba8b0c3f57ec0992f984ade7dee820071ab418a86b85 AS sandbox-scanner-build
+FROM public.ecr.aws/docker/library/rust:1.100-bookworm@sha256:e8e9a26557403bec5a37ba8b0c3f57ec0992f984ade7dee820071ab418a86b85 AS sandbox-scanner-build
 WORKDIR /build/scanner
 COPY sandbox/tools/scanner/Cargo.toml sandbox/tools/scanner/Cargo.lock ./
 COPY sandbox/tools/scanner/src/ ./src/
@@ -139,7 +139,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked,id=sandbo
 
 # The public-web CLI runs in a separately policy-bound OpenShell sandbox,
 # using the same released image as engagement tools.
-FROM rust:1.100-slim-bookworm@sha256:e7e97f5b70b6b2ddad4aa07a235d2cf56863618ea254483aebf9e93fbac6f3bc AS sandbox-web-build
+FROM public.ecr.aws/docker/library/rust:1.100-slim-bookworm@sha256:e7e97f5b70b6b2ddad4aa07a235d2cf56863618ea254483aebf9e93fbac6f3bc AS sandbox-web-build
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates clang libclang-dev cmake g++ git make perl pkg-config \
     && rm -rf /var/lib/apt/lists/*
@@ -150,7 +150,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry,id=sandbox-web-cargo-reg
     cargo build --release --locked --bin decepticon-sandbox-web \
     && install -Dm755 target/release/decepticon-sandbox-web /out/decepticon-sandbox-web
 
-FROM kalilinux/kali-rolling@sha256:ab7f9873e9d976d62f59e172350604dd980339f567bfb2eaa5c2bdfaa2dc42b7
+FROM docker.m.daocloud.io/kalilinux/kali-rolling@sha256:ab7f9873e9d976d62f59e172350604dd980339f567bfb2eaa5c2bdfaa2dc42b7
 
 # Consolidated package install — one RUN layer to maximize cache hits
 # and minimize image size. Kali apt sandbox disabled so it doesn't fail

@@ -1,6 +1,6 @@
-# syntax=docker/dockerfile:1
+# syntax=docker.m.daocloud.io/docker/dockerfile:1
 # Local development image for the Rust runtime migration.
-FROM rust:1.100-bookworm AS builder
+FROM public.ecr.aws/docker/library/rust:1.100-bookworm AS builder
 
 WORKDIR /app
 COPY runtime/quantum-agent/ runtime/quantum-agent/
@@ -24,7 +24,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry,id=quantum-agent-cargo-r
     && install -Dm755 runtime/quantum-agent/target/release/decepticon-mcp /out/decepticon-mcp \
     && install -Dm755 runtime/quantum-agent/target/release/python_checkpoint_migrate /out/python_checkpoint_migrate
 
-FROM debian:bookworm-slim
+FROM public.ecr.aws/docker/library/debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 RUN groupadd --gid 10001 decepticon \

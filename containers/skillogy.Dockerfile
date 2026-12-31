@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1
+# syntax=docker.m.daocloud.io/docker/dockerfile:1
 # Skillogy server image (Phase 1a, Amendment v0.2.2).
 #
 # The skill catalog is stored in Neo4j and queried over REST. This image
@@ -8,7 +8,7 @@
 # skillogy server module + the CI-built ``skills.cypher`` dump that
 # gets reconciled with persistent Neo4j on boot.
 
-FROM python:3.13-slim
+FROM public.ecr.aws/docker/library/python:3.13-slim
 
 WORKDIR /app
 

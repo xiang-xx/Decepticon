@@ -1,5 +1,5 @@
 # ── Stage 1: Build ────────────────────────────────────────────────
-FROM node:24-slim AS builder
+FROM public.ecr.aws/docker/library/node:24-slim AS builder
 WORKDIR /app
 
 # Copy workspace root (lock file) + cli package.json for dependency install
@@ -27,7 +27,7 @@ RUN npm run build --workspace=@decepticon/streaming
 RUN npm run build --workspace=@decepticon/tui
 
 # ── Stage 2: Runtime ──────────────────────────────────────────────
-FROM node:24-slim
+FROM public.ecr.aws/docker/library/node:24-slim
 WORKDIR /app
 
 # The `/blue` slash command shells out to `docker compose` against the host
