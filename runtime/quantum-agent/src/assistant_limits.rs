@@ -36,12 +36,19 @@ pub fn spawn_seed(limits: BTreeMap<String, usize>) {
         return;
     };
     handle.spawn(async move {
-        loop {
+        const MAX_RETRIES: u32 = 10;
+        let mut backoff = Duration::from_millis(200);
+        for attempt in 1..=MAX_RETRIES {
             match seed_once(&limits).await {
                 Ok(()) => return,
                 Err(error) => {
-                    eprintln!("assistant recursion_limit seed retry: {error}");
-                    tokio::time::sleep(Duration::from_millis(200)).await;
+                    eprintln!("assistant recursion_limit seed retry ({attempt}/{MAX_RETRIES}): {error}");
+                    if attempt == MAX_RETRIES {
+                        eprintln!("assistant recursion_limit seed giving up after {MAX_RETRIES} attempts");
+                        return;
+                    }
+                    tokio::time::sleep(backoff).await;
+                    backoff = (backoff * 2).min(Duration::from_secs(5));
                 }
             }
         }
@@ -109,6 +116,10 @@ async fn apply_limit(
         .send()
         .await
         .map_err(|error| format!("{graph_id} patch: {error}"))?;
+    if response.status().as_u16() == 409 {
+        eprintln!("assistant recursion_limit seed skipping {graph_id}: patch status 409");
+        return Ok(());
+    }
     if !response.status().is_success() {
         return Err(format!(
             "{graph_id} patch status {}",
